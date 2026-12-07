@@ -134,3 +134,43 @@
   tspan {
   fill: #fff;
 }
+
+.mona-slide-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.mona-slide-frame:fullscreen {
+  background: #000;
+}
+
+.mona-slide-fullscreen {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 1rem;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 150ms ease;
+}
+
+.mona-slide-fullscreen:hover,
+.mona-slide-fullscreen:focus-visible {
+  opacity: 1;
+}
+
+.mona-slide-fullscreen:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}

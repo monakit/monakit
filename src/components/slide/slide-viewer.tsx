@@ -1,5 +1,13 @@
+import { Maximize, Minimize } from "lucide-react";
 import type React from "react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { RevealApi, RevealPluginFactory } from "reveal.js";
 import Reveal from "reveal.js";
 import Highlight from "reveal.js/plugin/highlight";
@@ -121,7 +129,10 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
   const uniqueId = useId();
   const scopeId = uniqueId.replace(/:/g, "-");
   const containerRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<RevealApi | null>(null);
+  const [canFullscreen, setCanFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const needsMath = hasMathContent(content);
   const needsMermaid = hasMermaidContent(content);
@@ -202,6 +213,32 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
     };
   }, [theme, preview, scopeId, uniqueId]);
 
+  // The frame, not the deck, goes fullscreen, so the button stays on screen to
+  // exit. Hidden where the browser cannot (e.g. iPhone Safari).
+  useEffect(() => {
+    if (preview) return;
+    setCanFullscreen(document.fullscreenEnabled);
+    const onFullscreenChange = () =>
+      setIsFullscreen(
+        !!frameRef.current && document.fullscreenElement === frameRef.current,
+      );
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, [preview]);
+
+  const toggleFullscreen = useCallback(() => {
+    const frame = frameRef.current;
+    if (!frame || !document.fullscreenEnabled) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      frame.requestFullscreen().catch((error) => {
+        console.warn("Fullscreen request failed:", error);
+      });
+    }
+  }, []);
+
   const plugins = useMemo(() => {
     const p: RevealPluginFactory[] = [RevealMarkdown, Highlight, Notes];
     if (mathReady && mathPluginRef.current) p.push(mathPluginRef.current);
@@ -232,6 +269,8 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
         | "zoom",
       plugins,
       markdown: { smartypants: true },
+      // F toggles the frame too, instead of reveal's own fullscreen of the deck.
+      keyboard: preview ? true : { 70: toggleFullscreen },
       embedded: true,
       ...slideSize,
     });
@@ -262,6 +301,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
     mathReady,
     stylesInjected,
     needsMermaid,
+    toggleFullscreen,
   ]);
 
   if (!themeLoaded || !mathReady || (preview && !stylesInjected)) {
@@ -280,11 +320,35 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
     );
   }
 
-  return (
+  const deckElement = (
     <div
       ref={containerRef}
       className={`reveal mona-slide-viewer reveal-${scopeId}`}
       style={{ width: "100%", height: "100%" }}
     />
+  );
+
+  if (preview) return deckElement;
+
+  const fullscreenLabel = isFullscreen ? "Exit fullscreen" : "Enter fullscreen";
+  return (
+    <div ref={frameRef} className="mona-slide-frame">
+      {deckElement}
+      {canFullscreen && (
+        <button
+          type="button"
+          className="mona-slide-fullscreen"
+          onClick={toggleFullscreen}
+          aria-label={fullscreenLabel}
+          title={`${fullscreenLabel} (F)`}
+        >
+          {isFullscreen ? (
+            <Minimize size={18} aria-hidden="true" />
+          ) : (
+            <Maximize size={18} aria-hidden="true" />
+          )}
+        </button>
+      )}
+    </div>
   );
 };

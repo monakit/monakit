@@ -1,4 +1,9 @@
 ---
+// Static content, so it is prerendered. A prerendered page also makes Astro run
+// `astro:build:generated`, where @inox-tools/sitemap-ext collects the entries
+// that pages add with sitemap(); without one, the sitemap lists only static routes.
+export const prerender = true;
+
 import MainLayout from "../layouts/MainLayout.astro";
 ---
 

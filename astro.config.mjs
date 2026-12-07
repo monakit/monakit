@@ -1,3 +1,4 @@
+import { unified } from "@astrojs/markdown-remark";
 import mdx from "@astrojs/mdx";
 import react from "@astrojs/react";
 import vercel from "@astrojs/vercel";
@@ -20,6 +21,9 @@ export default defineConfig({
     allowedHosts: true,
   },
   trailingSlash: "never",
+  // Astro 7 defaults to "jsx", which drops whitespace between inline elements
+  // (e.g. "tag (2)" becomes "tag(2)"); keep the Astro 6 behaviour.
+  compressHTML: true,
   output: "server",
   image: {
     domains: ["public-files.gumroad.com"],
@@ -28,16 +32,18 @@ export default defineConfig({
     imageService: true,
   }),
   site: SITE_URL || "http://localhost:4321",
+  // Astro 7 defaults to the Sätteri processor; rehype plugins need unified().
+  // MDX inherits this processor, so the plugins apply to .md and .mdx alike.
   markdown: {
-    rehypePlugins: [rehypeSanitize(defaultSchema)],
+    processor: unified({
+      rehypePlugins: [rehypeSanitize(defaultSchema)],
+    }),
   },
   integrations: [
     sitemap({
       includeByDefault: true,
     }),
-    mdx({
-      rehypePlugins: [rehypeSanitize(defaultSchema)],
-    }),
+    mdx(),
     react(),
   ],
   vite: {

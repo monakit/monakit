@@ -29,5 +29,15 @@ public/js/
 public/_pagefind/
 public/slides/
 
-.claude
-CLAUDE.md
+# exported slide pdfs
+exports/
+
+# e2e test output
+test-results/
+playwright-report/
+blob-report/
+.playwright-mcp/
+
+# claude code: personal settings stay local; CLAUDE.md and .claude/settings.json are shared
+.claude/settings.local.json
+CLAUDE.local.md
