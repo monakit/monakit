@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { entryLinks, expect, test } from "./fixtures";
 
 const sections = [
@@ -59,12 +60,64 @@ test("the RSS feed lists the articles", async ({ request }) => {
   expect(feed).toMatch(/<item>[\s\S]*\/blogs\//);
 });
 
-test("the OG image endpoint returns a PNG", async ({ request, page }) => {
-  const [slide] = await entryLinks(page, "slides");
-  const id = slide.replace("/slides/", "");
-  const response = await request.get(
-    `/og-enhanced?type=slide&id=${encodeURIComponent(id)}&th=black`,
+// The og:image URL a page advertises, made relative to the site under test.
+async function ogImagePath(page: Page, section: string) {
+  const [entry] = await entryLinks(page, section);
+  await page.goto(entry);
+  const content = await page
+    .locator('meta[property="og:image"]')
+    .getAttribute("content");
+  const url = new URL(content ?? "");
+  return { path: `${url.pathname}${url.search}`, url };
+}
+
+for (const section of ["slides", "cards"]) {
+  test(`the og:image of a ${section} entry is a cacheable PNG`, async ({
+    request,
+    page,
+  }) => {
+    const { path } = await ogImagePath(page, section);
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["content-type"]).toContain("image/png");
+    expect(response.headers()["cache-control"]).toContain("s-maxage=");
+  });
+}
+
+test("the OG image endpoint rejects URLs no page links to", async ({
+  request,
+  page,
+}) => {
+  const { url } = await ogImagePath(page, "slides");
+  const id = url.searchParams.get("id") ?? "";
+  const theme = url.searchParams.get("th") ?? "";
+  const otherTheme = theme === "black" ? "white" : "black";
+  const og = (query: string) => request.get(`/og-enhanced?${query}`);
+  const slide = `type=slide&id=${encodeURIComponent(id)}`;
+
+  expect((await og(`${slide}&th=${otherTheme}`)).status()).toBe(404);
+  expect((await og(`${slide}&th=${theme}&x=1`)).status()).toBe(404);
+  expect((await og(`${slide}&th=${theme}&th=${theme}`)).status()).toBe(404);
+  expect((await og("type=slide&id=no-such-slide")).status()).toBe(404);
+  expect((await og(`type=doodle&id=${encodeURIComponent(id)}`)).status()).toBe(
+    400,
   );
+  expect((await og("type=slide")).status()).toBe(400);
+});
+
+test("robots.txt points crawlers at the sitemap", async ({ request }) => {
+  const response = await request.get("/robots.txt");
   expect(response.ok()).toBe(true);
-  expect(response.headers()["content-type"]).toContain("image/png");
+  const body = await response.text();
+  expect(body).toContain("User-agent: *");
+  expect(body).toMatch(/^Sitemap: https?:\/\/\S+\/sitemap-index\.xml$/m);
+});
+
+test("an unknown course tag is a 404, a known one filters", async ({
+  page,
+}) => {
+  await page.goto("/courses?tag=no-such-tag");
+  expect(new URL(page.url()).pathname).toBe("/404");
+  const response = await page.goto("/courses?tag=astro");
+  expect(response?.status()).toBe(200);
 });

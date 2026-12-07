@@ -3,6 +3,10 @@ import rss from "@astrojs/rss";
 import type { APIContext } from "astro";
 import { SITE_DESCRIPTION, SITE_TITLE } from "../consts";
 
+// The feed only changes when content does, which takes a deploy: build it then,
+// so serving it never runs a function.
+export const prerender = true;
+
 export async function GET(context: APIContext) {
   const posts = await getCollection("blogs");
   const cards = await getCollection("cards");

@@ -13,13 +13,22 @@ import logo from "../../public/logo.png?inline";
 
 export const runtime = "edge";
 
+// The parameters the pages send. Any other parameter, a repeated one, an
+// unknown entry or a theme other than the entry's own is a 404: each distinct
+// URL is a fresh render, so bots must not be able to mint new ones.
+const OG_PARAMS = new Set(["type", "id", "th"]);
+
+const notFound = () => new Response("Not found", { status: 404 });
+
+// Returns null when the card does not exist or `th` is not its theme.
 async function generateCardOg(
   id: string,
-  theme: string,
-): Promise<ReactElement> {
+  th: string | null,
+): Promise<ReactElement | null> {
   const card = await getEntry("cards", id);
-  if (!card) {
-    throw new Error(`Card with id ${id} not found`);
+  const theme = card?.data.template;
+  if (!card || (th !== null && th !== theme)) {
+    return null;
   }
   const cardContent = parseCardContent(card.body);
   if (!cardContent) {
@@ -29,7 +38,7 @@ async function generateCardOg(
     cardContent.parsedData;
 
   const cardTheme =
-    KNOWLEDGE_CARD_THEME[theme] || KNOWLEDGE_CARD_THEME.blackWhite;
+    KNOWLEDGE_CARD_THEME[theme ?? ""] || KNOWLEDGE_CARD_THEME.blackWhite;
 
   const cssVarString = createCardCSSVariables(cardTheme);
   const backgroundStyles = await createCardBackgroundStyles(cardTheme);
@@ -187,13 +196,15 @@ async function generateCardOg(
   return cardElement;
 }
 
+// Returns null when the slide does not exist or `th` is not its theme.
 async function generateSlideOg(
   id: string,
-  theme: string,
-): Promise<ReactElement> {
+  th: string | null,
+): Promise<ReactElement | null> {
   const slide = await getEntry("slides", id);
-  if (!slide) {
-    throw new Error(`Slide with id ${id} not found`);
+  const theme = slide?.data.theme;
+  if (!slide || (th !== null && th !== theme)) {
+    return null;
   }
 
   const themeConfig =
@@ -331,27 +342,35 @@ async function generateSlideOg(
 }
 
 export const GET = async (req: Request) => {
+  const { searchParams } = new URL(req.url);
+  const type = searchParams.get("type");
+  const id = searchParams.get("id");
+  const th = searchParams.get("th");
+
+  if (!type || !id) {
+    return new Response("Missing type or id parameter", {
+      status: 400,
+    });
+  }
+  const keys = [...searchParams.keys()];
+  if (
+    keys.some((key) => !OG_PARAMS.has(key)) ||
+    new Set(keys).size !== keys.length
+  ) {
+    return notFound();
+  }
+
   try {
-    const { searchParams } = new URL(req.url);
-    const type = searchParams.get("type");
-    const id = searchParams.get("id");
-    const theme =
-      searchParams.get("th") || (type === "slide" ? "black" : "blackWhite");
-
-    if (!type || !id) {
-      return new Response("Missing type or id parameter", {
-        status: 400,
-      });
-    }
-
-    let element: ReactElement;
+    let element: ReactElement | null;
     if (type === "card") {
-      element = await generateCardOg(id, theme);
+      element = await generateCardOg(id, th);
     } else if (type === "slide") {
-      element = await generateSlideOg(id, theme);
+      element = await generateSlideOg(id, th);
     } else {
-      console.error(`[OG Generation] Unsupported type: ${type}`);
       return new Response("Invalid type parameter", { status: 400 });
+    }
+    if (!element) {
+      return notFound();
     }
 
     return new ImageResponse(element, {
@@ -359,15 +378,15 @@ export const GET = async (req: Request) => {
       height: 630,
       headers: {
         "Content-Type": "image/png",
-        "Cache-Control": "public, immutable, no-transform, max-age=31536000",
+        // max-age is for browsers; Vercel's CDN caches on s-maxage. A deploy
+        // purges the CDN cache, so a changed entry gets a fresh image.
+        "Cache-Control":
+          "public, immutable, no-transform, max-age=31536000, s-maxage=31536000",
       },
     });
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    console.error(`[OG Generation Error] ${errorMessage}`, error);
-    return new Response(`Failed to generate OG image: ${errorMessage}`, {
-      status: 500,
-    });
+    console.error("[OG Generation Error]", error);
+    return new Response("Failed to generate OG image", { status: 500 });
   }
 };
 

@@ -31,6 +31,10 @@ const tagList = Object.entries(tagCounts)
   }));
 
 const tag = Astro.url.searchParams.get("tag");
+// An unknown tag is a 404, so bots cannot mint endless distinct URLs.
+if (tag !== null && !Object.hasOwn(tagCounts, tag)) {
+  return Astro.redirect("/404");
+}
 
 let courses = allCourses;
 if (tag) {
