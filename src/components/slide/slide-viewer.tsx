@@ -55,6 +55,36 @@ function hasMathContent(content: string): boolean {
   );
 }
 
+const INLINE_TAGS = new Set(["A", "B", "CODE", "EM", "I", "STRONG"]);
+
+// reveal's markdown puts `<!-- .element: class="fragment" -->` on the last
+// element before the comment, so on a line like `- **Term**: text <!-- … -->`
+// only the bold word is a fragment. Move it to the whole line or bullet. Runs
+// right after the markdown plugin, before reveal sets up the fragments.
+const FragmentLines: RevealPluginFactory = () => ({
+  id: "fragment-lines",
+  init(deck) {
+    for (const el of deck.getRevealElement()?.querySelectorAll(".fragment") ??
+      []) {
+      const parent = el.parentElement;
+      if (
+        !INLINE_TAGS.has(el.tagName) ||
+        !parent ||
+        !["LI", "P"].includes(parent.tagName) ||
+        el !== parent.lastElementChild
+      )
+        continue;
+      parent.classList.add(...el.classList);
+      el.removeAttribute("class");
+      const index = el.getAttribute("data-fragment-index");
+      if (index !== null) {
+        parent.setAttribute("data-fragment-index", index);
+        el.removeAttribute("data-fragment-index");
+      }
+    }
+  },
+});
+
 async function renderMermaidDiagrams(deck: RevealApi) {
   const deckEl = deck.getRevealElement();
   if (!deckEl) return;
@@ -240,7 +270,12 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
   }, []);
 
   const plugins = useMemo(() => {
-    const p: RevealPluginFactory[] = [RevealMarkdown, Highlight, Notes];
+    const p: RevealPluginFactory[] = [
+      RevealMarkdown,
+      FragmentLines,
+      Highlight,
+      Notes,
+    ];
     if (mathReady && mathPluginRef.current) p.push(mathPluginRef.current);
     return p;
   }, [mathReady]);
