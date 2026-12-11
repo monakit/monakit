@@ -182,7 +182,7 @@ const coverMD = `## ${slide.data.title}\n${slide.data.author}\n\n${formatDate(sl
     height: 100% !important;
   }
 
-  .slide-container :global(img) {
+  .slide-container :global(.slides img) {
     margin: 0 auto;
     display: block;
   }
@@ -200,7 +200,7 @@ const coverMD = `## ${slide.data.title}\n${slide.data.author}\n\n${formatDate(sl
   }
 
   @media (min-width: 768px) {
-    .slide-container :global(img) {
+    .slide-container :global(.slides img) {
       max-height: 400px;
     }
   }

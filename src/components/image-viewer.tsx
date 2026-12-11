@@ -15,7 +15,12 @@ interface ImageViewerProps {
 }
 
 type ViewerAction =
-  | { type: "OPEN_IMAGE"; src: string; alt: string }
+  | {
+      type: "OPEN_IMAGE";
+      src: string;
+      alt: string;
+      container: Element | null;
+    }
   | { type: "CLOSE_IMAGE" }
   | { type: "IMAGE_LOADED" }
   | { type: "IMAGE_ERROR"; error?: string };
@@ -23,6 +28,7 @@ type ViewerAction =
 type ViewerState = {
   image: string | null;
   alt: string;
+  container: Element | null;
   isOpen: boolean;
   isLoading: boolean;
   error: string | null;
@@ -34,6 +40,7 @@ function viewerReducer(state: ViewerState, action: ViewerAction): ViewerState {
       return {
         image: action.src,
         alt: action.alt || "",
+        container: action.container,
         isOpen: true,
         isLoading: true,
         error: null,
@@ -72,6 +79,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
   const [state, dispatch] = useReducer(viewerReducer, {
     image: null,
     alt: "",
+    container: null,
     isOpen: false,
     isLoading: false,
     error: null,
@@ -125,6 +133,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
           type: "OPEN_IMAGE",
           src: img.src,
           alt: img.alt || "",
+          container: document.fullscreenElement,
         });
       };
 
@@ -238,6 +247,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
         <Dialog open={state.isOpen} onOpenChange={handleDialogChange}>
           <DialogContent
             hideCloseButton
+            container={state.container}
             className="cursor-pointer p-0 overflow-hidden bg-black/0 border-0 shadow-none sm:max-w-[95vw] sm:rounded-lg"
           >
             <DialogTitle className="sr-only hidden">Image Viewer</DialogTitle>
@@ -247,7 +257,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
             <div className="relative w-full h-full flex justify-center items-center">
               <button
                 type="button"
-                className="relative w-full h-full flex justify-center items-center cursor-pointer bg-transparent border-0 p-0"
+                className="relative w-full h-full flex justify-center items-center cursor-pointer bg-transparent border-0 p-0 outline-none"
                 onClick={handleImageClick}
                 onKeyDown={handleKeyDown}
                 aria-label="Close"
@@ -288,6 +298,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
                           type: "OPEN_IMAGE",
                           src: state.image,
                           alt: state.alt,
+                          container: state.container,
                         });
                       }
                     }}
